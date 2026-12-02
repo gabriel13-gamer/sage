@@ -1,0 +1,95 @@
+PASS register ok + HttpOnly cookie
+PASS weak password rejected
+PASS duplicate username rejected
+PASS unauthenticated API blocked
+PASS password stored hashed (scrypt), never plaintext
+PASS CSRF token required
+PASS security headers
+PASS login rate limiting (429)
+PASS save provider
+PASS models listed from provider
+PASS API key never returned to browser
+PASS API key encrypted at rest
+PASS absent Ollama reported unavailable (not faked)
+PASS other user can't see provider
+PASS streaming yields multiple token events
+PASS reply from selected model, labelled
+PASS model switching mid-conversation recorded
+PASS unavailable provider => honest error, no fake reply
+PASS input validation on mode
+PASS automatic retry on transient 503
+PASS edit creates new branch (siblings=2)
+PASS switch back to original branch
+PASS regenerate adds sibling answer
+PASS cross-user conversation access denied
+PASS conversation search (FTS)
+PASS export markdown
+PASS memory update supersedes old (history kept)
+PASS semantic memory search
+PASS assumption label stored
+PASS approved memory injected into context
+PASS memory suggestions are proposals only (nothing auto-saved)
+PASS memory isolated per user
+PASS CSV upload+parse
+PASS XLSX upload
+PASS DOCX upload+extract
+PASS PDF upload+extract
+PASS image upload + OCR text
+PASS markdown & source code upload
+PASS unsupported/executable upload rejected
+PASS corrupt PDF rejected cleanly
+PASS path traversal in filename neutralised
+PASS knowledge retrieval finds right doc
+PASS retrieval across files (penguins)
+PASS other user cannot retrieve my docs
+PASS attached docs delivered to model context
+PASS spreadsheet analysis (pandas groupby)
+PASS spreadsheet filter
+PASS calculator
+PASS calculator rejects code injection
+PASS datetime tool
+PASS sensitive tool needs permission
+PASS workspace path traversal blocked
+PASS document generation (docx)
+PASS repository analysis
+PASS tool execution logged
+PASS sandbox refuses without approval
+PASS python runs in sandbox
+PASS C++ compiles+runs
+PASS JavaScript runs
+PASS SQL runs
+PASS sandbox has no network
+PASS sandbox hides host files/env
+PASS infinite loop is killed (timeout/CPU limit)
+PASS missing runtime reported honestly (java)
+PASS agent: plan produced
+PASS agent: asks approval for file_write
+PASS agent: file really created after approval
+PASS agent: calculator ran automatically
+PASS agent: final report includes verified ledger
+PASS agent: denied action NOT performed
+PASS agent: ledger shows denial as failure
+PASS research: real pages fetched with URLs + retrieval time
+PASS research: recency labelled
+PASS research: invalid citation [99] flagged
+PASS research: saved meta has sources
+PASS SSRF: localhost fetch refused
+PASS SSRF: file:// refused
+PASS schedule requires explicit approval
+PASS custom tool saved
+PASS custom tool needs approval
+PASS custom tool runs in sandbox
+PASS workflow chains steps
+PASS knowledge graph
+PASS usage statistics
+PASS settings validation
+PASS persona applied to system prompt
+PASS long context trimmed + disclosed
+PASS delete conversation
+PASS wipe memories
+PASS wipe documents (+index)
+PASS data export
+PASS static app + PWA manifest + sw
+PASS logout invalidates session
+
+93/93 passed

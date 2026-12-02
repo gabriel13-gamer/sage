@@ -1,0 +1,13 @@
+# Known limitations (honest list)
+- **No model is bundled.** Sandbox had no Ollama and no API keys, so end-to-end tests use a scripted test double (`tests/mock_llm.py`) to validate Sage's plumbing (streaming, retries, branching, memory injection, agent loop, citations validation). **Quality of reasoning, vision, and tool use depends entirely on the model you connect.** I did not test against a real LLM in this environment.
+- Agent and memory-proposal features require the model to emit valid JSON; small local models may fail ("Could not obtain a valid plan" is shown honestly). Use a capable model.
+- Semantic search uses local hashed lexical vectors (words, bigrams, character trigrams) — not neural embeddings; it won't match pure synonyms ("car" vs "automobile").
+- Scanned PDFs are not OCR'd (a warning is shown). Images get Tesseract OCR; visual understanding happens only if the selected model looks vision-capable (name heuristic) and the provider accepts images.
+- Java, Kotlin and TypeScript execution need `javac/java`, `kotlinc`, `tsc` installed on the server; this sandbox host lacked them, so they report "runtime not installed". HTML/CSS render client-side in a script-disabled iframe.
+- Sandbox needs Linux + bubblewrap; it refuses to run otherwise. No Docker/gVisor-level isolation.
+- Web search relies on scraping public HTML search pages (Bing/DDG) which can rate-limit or change; configure SearXNG or Brave for reliability. Published dates are only detected when pages expose metadata.
+- Voice uses the browser's Web Speech API: Chrome sends dictation audio to Google; availability varies by browser.
+- Schedules run only while the server process runs; they make a plain model call (no tools).
+- Single-process SQLite/in-memory rate limiter and approvals: intended for personal or small-team use, not horizontal scaling.
+- PWA install requires `localhost` or HTTPS. **No public demo URL was created** (requires your explicit authorization and a model/key decision).
+- Sage does not train or fine-tune models; "learning" means retrieval from your stored memories/knowledge.
