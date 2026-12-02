@@ -19,7 +19,11 @@ TIMEOUT = httpx.Timeout(120.0, connect=6.0)
 class ProviderError(Exception):
     def __init__(self, msg, retryable=False): super().__init__(msg); self.retryable = retryable
 
+PUBLIC = bool(os.environ.get("SAGE_PUBLIC"))
+FREE = {"name": "free", "kind": "openai", "base_url": "https://text.pollinations.ai/openai", "key": ""}
+
 def user_providers(uid):
+    if PUBLIC: return [dict(FREE)]   # hosted mode: only the free no-key provider, never paid or user-supplied endpoints
     rows = db.q("SELECT * FROM providers WHERE user_id=? AND enabled=1", (uid,))
     have = {r["name"] for r in rows}
     out = []

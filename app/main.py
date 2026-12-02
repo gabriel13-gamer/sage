@@ -11,17 +11,19 @@ UPLOADS = os.path.join(os.path.dirname(os.path.abspath(db.DB_PATH)), "uploads")
 app = FastAPI(title="Sage", docs_url=None, redoc_url=None, openapi_url=None)
 COOKIE = "sage_session"
 SECURE_COOKIE = os.environ.get("SAGE_SECURE_COOKIE", "0") == "1"
+PUBLIC = bool(os.environ.get("SAGE_PUBLIC"))
+if PUBLIC: COOKIE, SECURE_COOKIE = "__Host-sage_session", True   # hosted behind a shared-domain proxy
 
 @app.middleware("http")
 async def sec_headers(request: Request, call_next):
     # CSRF: state-changing API calls need the per-session token header
     if request.url.path.startswith("/api/") and request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path not in ("/api/auth/login", "/api/auth/register"):
-        s = security.get_session(request.cookies.get(COOKIE))
+        s = security.get_session(_tok(request))
         if s and request.headers.get("x-csrf-token") != s["csrf"]:
             return JSONResponse({"detail": "CSRF token missing or invalid"}, status_code=403)
     if request.url.path.startswith("/api/") and request.method in ("POST", "PUT", "PATCH", "DELETE"):
         origin = request.headers.get("origin")
-        if origin and request.headers.get("host") and origin.split("://", 1)[-1] != request.headers["host"]:
+        if origin and not PUBLIC and request.headers.get("host") and origin.split("://", 1)[-1] != request.headers["host"]:
             return JSONResponse({"detail": "Cross-origin request blocked"}, status_code=403)
     r = await call_next(request)
     r.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin",
@@ -30,8 +32,12 @@ async def sec_headers(request: Request, call_next):
     if request.url.path.startswith("/api/"): r.headers["Cache-Control"] = "no-store"
     return r
 
+def _tok(request):
+    a = request.headers.get("authorization", "")
+    return a[7:] if a.lower().startswith("bearer ") else request.cookies.get(COOKIE)
+
 def user(request: Request):
-    s = security.get_session(request.cookies.get(COOKIE))
+    s = security.get_session(_tok(request))
     if not s: raise HTTPException(401, "Not authenticated")
     return {"id": s["user_id"], "csrf": s["csrf"]}
 
@@ -45,7 +51,7 @@ class Cred(BaseModel):
 def _login_response(uid, username, response):
     tok, csrf = security.new_session(uid)
     response.set_cookie(COOKIE, tok, httponly=True, samesite="strict", secure=SECURE_COOKIE, max_age=security.SESSION_TTL, path="/")
-    return {"username": username, "csrf": csrf}
+    return {"username": username, "csrf": csrf, **({"token": tok} if PUBLIC else {})}
 @app.post("/api/auth/register")
 def register(c: Cred, request: Request, response: Response):
     rl(request, "reg", 10, 3600)
@@ -63,7 +69,7 @@ def login(c: Cred, request: Request, response: Response):
     return _login_response(u["id"], u["username"], response)
 @app.post("/api/auth/logout")
 def logout(request: Request, response: Response):
-    t = request.cookies.get(COOKIE)
+    t = _tok(request)
     if t: security.drop_session(t)
     response.delete_cookie(COOKIE, path="/"); return {"ok": True}
 @app.get("/api/auth/me")
@@ -117,11 +123,12 @@ async def list_providers(u=Depends(user)):
     for p, (models, err) in zip(ps, res):
         c = next((c for c in cfg if c["name"] == p["name"]), None)
         out.append({"name": p["name"], "kind": p["kind"], "base_url": p["base_url"], "has_key": bool(p["key"]), "from_env": c is None and p["name"] != "ollama", "models": models, "error": err, "available": err is None})
-    return {"providers": out, "presets": {k: {"base_url": v["base_url"], "needs_key": v["needs_key"], "label": v["label"], "kind": v["kind"]} for k, v in providers.PRESETS.items()}}
+    return {"providers": out, "public": providers.PUBLIC, "presets": {} if providers.PUBLIC else {k: {"base_url": v["base_url"], "needs_key": v["needs_key"], "label": v["label"], "kind": v["kind"]} for k, v in providers.PRESETS.items()}}
 class ProvIn(BaseModel):
     name: str = Field(pattern=r"^[a-z0-9_-]{2,32}$"); kind: str; base_url: str = Field(max_length=300); api_key: Optional[str] = Field(default=None, max_length=500)
 @app.post("/api/providers")
 def save_provider(b: ProvIn, u=Depends(user)):
+    if providers.PUBLIC: raise HTTPException(403, "This hosted site uses its free model only. Self-host Sage to connect your own providers.")
     if b.kind not in ("ollama", "openai", "anthropic"): raise HTTPException(400, "kind must be ollama, openai or anthropic")
     if not re.match(r"^https?://", b.base_url): raise HTTPException(400, "base_url must start with http(s)://")
     ex = db.one("SELECT * FROM providers WHERE user_id=? AND name=?", (u["id"], b.name))
@@ -433,6 +440,7 @@ class SchedIn(BaseModel):
 def scheds(u=Depends(user)): return db.q("SELECT * FROM schedules WHERE user_id=?", (u["id"],))
 @app.post("/api/schedules")
 def new_sched(b: SchedIn, u=Depends(user)):
+    if providers.PUBLIC: raise HTTPException(403, "Recurring tasks are disabled on the hosted site")
     if not b.approved: raise HTTPException(400, "You must explicitly approve recurring execution")
     return {"id": db.ex("INSERT INTO schedules(user_id,name,prompt,model,interval_min,approved,created) VALUES(?,?,?,?,?,1,?)", (u["id"], b.name, b.prompt, b.model, b.interval_min, time.time()))}
 @app.delete("/api/schedules/{sid}")

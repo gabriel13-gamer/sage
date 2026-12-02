@@ -38,3 +38,7 @@ Other env: `SAGE_DB` (db path), `SAGE_SECURE_COOKIE=1` (when served over HTTPS),
 `tests/mock_llm.py` is a scripted OpenAI-compatible **test double** used only by tests; the app never starts it.
 
 See `docs/ARCHITECTURE.md`, `docs/database.sql`, `docs/FEATURES.md`, `docs/LIMITATIONS.md`, `docs/test_results.txt`.
+
+## Hosted mode
+
+Live site: https://sage-ai.pplx.app (free hosted model, no setup). Set `SAGE_PUBLIC=1` to run in hosted mode: only the free keyless model provider is available, user-supplied provider endpoints and schedules are disabled, and sessions use bearer tokens. `./build_public.sh` builds the static frontend into `dist/`.

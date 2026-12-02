@@ -1,4 +1,18 @@
+// Backend base: empty when served by the Sage server itself; a proxy path when the UI is hosted separately from the API.
+const API = (window.__API_BASE__ && !String(window.__API_BASE__).startsWith("__PORT_")) ? String(window.__API_BASE__).replace(/\/$/, "") : "";
 "use strict";
+// Hosted mode: the session token travels in an Authorization header (cookies are unreliable behind the shared-domain proxy).
+if (API) {
+  const _f = window.fetch.bind(window); let mem = "";
+  const ls = { get: () => { try { return localStorage.getItem("sage_tok") || mem; } catch { return mem; } }, set: v => { mem = v; try { localStorage.setItem("sage_tok", v); } catch { } }, del: () => { mem = ""; try { localStorage.removeItem("sage_tok"); } catch { } } };
+  window.fetch = async (u, o = {}) => {
+    const t = ls.get(); const h = new Headers(o.headers || {}); if (t) h.set("Authorization", "Bearer " + t);
+    const r = await _f(u, { ...o, headers: h });
+    if (/\/auth\/(login|register)$/.test(String(u)) && r.ok) { try { const j = await r.clone().json(); if (j.token) ls.set(j.token); } catch { } }
+    if (/\/auth\/logout$/.test(String(u))) ls.del();
+    return r;
+  };
+}
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const S = { csrf: "", user: "", conv: null, convs: [], providers: [], settings: {}, mode: "chat", docs: [], busy: false, ctrl: null, voice: false, lastSend: null, projects: [], projFilter: "" };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -8,7 +22,7 @@ async function api(path, opts = {}) {
   const o = { method: opts.method || "GET", headers: { "X-CSRF-Token": S.csrf }, credentials: "same-origin" };
   if (opts.body instanceof FormData) o.body = opts.body; else if (opts.body !== undefined) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(opts.body); }
   if (opts.signal) o.signal = opts.signal;
-  const r = await fetch("/api" + path, o);
+  const r = await fetch(API + "/api" + path, o);
   if (r.status === 401 && !path.startsWith("/auth")) { showAuth(); throw new Error("Session expired"); }
   if (opts.raw) return r;
   let j = null; try { j = await r.json(); } catch { }
@@ -75,7 +89,7 @@ async function boot() {
   setMode(S.mode); newChatView();
 }
 async function init() {
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => { });
+  if ("serviceWorker" in navigator) !API && navigator.serviceWorker.register("/sw.js").catch(() => { });
   try { const r = await api("/auth/me"); S.csrf = r.csrf; S.user = r.username; await boot(); } catch { showAuth(); }
 }
 let deferredInstall; window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; $("#installBtn").hidden = false; });
@@ -83,7 +97,7 @@ $("#installBtn").onclick = async () => { if (deferredInstall) { deferredInstall.
 
 // ---------- providers / models
 async function loadProviders() {
-  const r = await api("/providers"); S.providers = r.providers; S.presets = r.presets;
+  const r = await api("/providers"); S.providers = r.providers; S.presets = r.presets; S.public = r.public;
   const sel = $("#modelSel"); const cur = S.model || S.settings.default_model || sel.value; sel.innerHTML = "";
   let n = 0;
   for (const p of S.providers) {
@@ -199,7 +213,7 @@ async function send(text, o = {}) {
   let acc = "", started = false, final = null, errored = false, planEl = null, steps = {};
   const showStatus = t => { let s = live.querySelector(".status:last-child"); live.append(el("div", { class: "status" }, "◌ " + t)); };
   try {
-    const r = await fetch("/api/chat", { method: "POST", signal: S.ctrl.signal, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": S.csrf }, body: JSON.stringify({ conversation_id: S.conv.id, content: text || "", model: S.model, mode: S.mode, parent_id: o.parent_id ?? null, doc_ids: o.doc_ids || [], deep: $("#deep").checked, regenerate: !!o.regenerate }) });
+    const r = await fetch(API + "/api/chat", { method: "POST", signal: S.ctrl.signal, credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": S.csrf }, body: JSON.stringify({ conversation_id: S.conv.id, content: text || "", model: S.model, mode: S.mode, parent_id: o.parent_id ?? null, doc_ids: o.doc_ids || [], deep: $("#deep").checked, regenerate: !!o.regenerate }) });
     if (!r.ok) { let j = {}; try { j = await r.json(); } catch { } throw new Error(j.detail || "HTTP " + r.status); }
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
     while (true) {
@@ -292,9 +306,11 @@ async function pSettings(b, title) {
   title.textContent = "Settings"; const s = await api("/settings"); S.settings = s; await loadProviders();
   b.append(el("h3", {}, "Model providers"), el("p", { class: "muted tiny" }, "Keys are encrypted on the server and never sent back to the browser. A provider only shows models it actually reports."));
   S.providers.forEach(p => b.append(el("div", { class: "item" }, el("b", {}, p.name), " ", kv(p.kind), p.available ? el("span", { class: "tag ok" }, p.models.length + " models") : el("span", { class: "tag bad" }, p.error || "unavailable"), p.has_key ? kv("key set") : "", p.from_env ? kv("server env key") : "", el("div", { class: "meta" }, p.base_url), !p.from_env && p.name !== "ollama" ? el("button", { class: "btn sm", onclick: async () => { await api("/providers/" + p.name, { method: "DELETE" }); openPanel("settings"); } }, "Remove") : "")));
+  if (S.public) { b.append(el("p", { class: "muted tiny" }, "This site runs on a free hosted model. To use your own providers (Ollama, OpenAI, Anthropic and others), self-host Sage from GitHub.")); } else {
   const pre = el("select", {}, ...Object.entries(S.presets).map(([k, v]) => el("option", { value: k }, v.label))), url = el("input", { placeholder: "Base URL" }), key = el("input", { type: "password", placeholder: "API key (stored encrypted)", autocomplete: "off" }), nm = el("input", { placeholder: "name" });
   const fill = () => { const p = S.presets[pre.value]; url.value = p.base_url; nm.value = pre.value; key.placeholder = p.needs_key ? "API key (required)" : "API key (optional)"; }; pre.onchange = fill; fill();
   b.append(el("div", { class: "row" }, pre, nm), el("div", { class: "row" }, url, key), el("button", { class: "btn primary", onclick: async () => { try { await api("/providers", { method: "POST", body: { name: nm.value, kind: S.presets[pre.value].kind, base_url: url.value, api_key: key.value || null } }); toast("Saved"); openPanel("settings"); } catch (e) { toast(e.message, true); } } }, "Add / update provider"));
+  }
   b.append(el("h3", {}, "Personality"));
   const per = el("select", {}, ...s.personas.map(p => el("option", { value: p }, p[0].toUpperCase() + p.slice(1))), el("option", { value: "custom" }, "Custom (instructions only)")); per.value = s.persona;
   const ci = el("textarea", { maxlength: 4000, placeholder: "e.g. Always answer in Portuguese. I work with Kotlin and Spring." }); ci.value = s.custom_instructions;
@@ -390,7 +406,7 @@ async function pAdvanced(b, title) {
       area.append(el("p", { class: "tiny muted" }, "Runs only while this server is running, using the selected model. Each schedule requires your explicit approval."), ...r.map(s => el("div", { class: "item" }, el("b", {}, s.name), " " + s.model + " · every " + s.interval_min + " min", el("div", { class: "tcall" }, (s.last_result || "(not run yet)").slice(0, 600)), el("button", { class: "btn sm danger", onclick: async () => { await api("/schedules/" + s.id, { method: "DELETE" }); openPanel("advanced"); } }, "Delete"))), n, p, el("label", { class: "field" }, "Interval (minutes)", iv),
         el("button", { class: "btn primary", onclick: async () => { if (!S.model) return toast("No model", true); if (await confirmBox("Approve recurring task?", `Sage will call ${S.model} every ${iv.value} minutes with your prompt until you delete it.`, "Approve")) { try { await api("/schedules", { method: "POST", body: { name: n.value, prompt: p.value, model: S.model, interval_min: +iv.value, approved: true } }); openPanel("advanced"); } catch (e) { toast(e.message, true); } } } }, "Create (asks approval)")); },
     async Workflows() { const r = await api("/workflows"); const n = el("input", { placeholder: "Workflow name" }), st = el("textarea", { placeholder: "One step per line. Use {{input}} for the previous step's output.\nSummarize this text in 5 bullets:\n{{input}}" });
-      area.append(el("p", { class: "tiny muted" }, "Chains prompts: each step receives the previous step's output."), ...r.map(w => el("div", { class: "item" }, el("b", {}, w.name), el("div", { class: "meta" }, w.steps.length + " steps"), el("div", { class: "row" }, el("button", { class: "btn sm primary", onclick: async () => { const inp = await promptBox("Run workflow", "Input text"); if (inp === null) return; const o = el("div", { class: "out" }, "Running…"); area.append(o); const rr = await fetch("/api/workflows/" + w.id + "/run", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": S.csrf }, body: JSON.stringify({ model: S.model, input: inp }) }); const rd = rr.body.getReader(), dc = new TextDecoder(); o.textContent = ""; let bf = ""; while (true) { const { value, done } = await rd.read(); if (done) break; bf += dc.decode(value, { stream: true }); let i; while ((i = bf.indexOf("\n\n")) >= 0) { const l = bf.slice(0, i); bf = bf.slice(i + 2); if (l.startsWith("data:")) { const ev = JSON.parse(l.slice(5)); if (ev.type === "token") o.textContent += ev.text; if (ev.type === "error") o.textContent += "\n✕ " + ev.message; } } } } }, "Run"), el("button", { class: "btn sm danger", onclick: async () => { await api("/workflows/" + w.id, { method: "DELETE" }); openPanel("advanced"); } }, "Delete")))), n, st, el("button", { class: "btn primary", onclick: async () => { const steps = st.value.split(/\n(?=\S)/).map(s => s.trim()).filter(Boolean); if (!n.value || !steps.length) return; await api("/workflows", { method: "POST", body: { name: n.value, steps } }); openPanel("advanced"); } }, "Save workflow")); },
+      area.append(el("p", { class: "tiny muted" }, "Chains prompts: each step receives the previous step's output."), ...r.map(w => el("div", { class: "item" }, el("b", {}, w.name), el("div", { class: "meta" }, w.steps.length + " steps"), el("div", { class: "row" }, el("button", { class: "btn sm primary", onclick: async () => { const inp = await promptBox("Run workflow", "Input text"); if (inp === null) return; const o = el("div", { class: "out" }, "Running…"); area.append(o); const rr = await fetch(API + "/api/workflows/" + w.id + "/run", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": S.csrf }, body: JSON.stringify({ model: S.model, input: inp }) }); const rd = rr.body.getReader(), dc = new TextDecoder(); o.textContent = ""; let bf = ""; while (true) { const { value, done } = await rd.read(); if (done) break; bf += dc.decode(value, { stream: true }); let i; while ((i = bf.indexOf("\n\n")) >= 0) { const l = bf.slice(0, i); bf = bf.slice(i + 2); if (l.startsWith("data:")) { const ev = JSON.parse(l.slice(5)); if (ev.type === "token") o.textContent += ev.text; if (ev.type === "error") o.textContent += "\n✕ " + ev.message; } } } } }, "Run"), el("button", { class: "btn sm danger", onclick: async () => { await api("/workflows/" + w.id, { method: "DELETE" }); openPanel("advanced"); } }, "Delete")))), n, st, el("button", { class: "btn primary", onclick: async () => { const steps = st.value.split(/\n(?=\S)/).map(s => s.trim()).filter(Boolean); if (!n.value || !steps.length) return; await api("/workflows", { method: "POST", body: { name: n.value, steps } }); openPanel("advanced"); } }, "Save workflow")); },
     async "Custom tools"() { const r = await api("/custom_tools"); const n = el("input", { placeholder: "tool_name (lowercase)" }), d = el("input", { placeholder: "Description the agent sees" }), c = el("textarea", { placeholder: "Python. `args` is a dict from the agent. print() the result.\nprint(args['a'] + args['b'])", style: "min-height:130px;font-family:monospace" });
       area.append(el("p", { class: "tiny muted" }, "Custom tools run in the same network-less sandbox and always ask permission before each use. The agent can call them as custom:<name>."), ...r.map(t => el("div", { class: "item" }, el("b", {}, t.name), el("div", { class: "meta" }, t.description), el("button", { class: "btn sm danger", onclick: async () => { await api("/custom_tools/" + t.name, { method: "DELETE" }); openPanel("advanced"); } }, "Delete"))), n, d, c, el("button", { class: "btn primary", onclick: async () => { try { await api("/custom_tools", { method: "POST", body: { name: n.value, description: d.value, code: c.value } }); openPanel("advanced"); } catch (e) { toast(e.message, true); } } }, "Save tool")); },
     async Projects() { await loadProjects(); area.append(...S.projects.map(p => { const i = el("textarea", { placeholder: "Project instructions (applied to every chat in this project)" }); i.value = p.instructions; return el("div", { class: "item" }, el("b", {}, "📁 " + p.name), i, el("div", { class: "row" }, el("button", { class: "btn sm primary", onclick: async () => { await api("/projects/" + p.id, { method: "PUT", body: { name: p.name, description: p.description, instructions: i.value } }); toast("Saved"); } }, "Save"), el("button", { class: "btn sm", onclick: () => { S.projFilter = String(p.id); $("#projFilter").value = p.id; closePanel(); loadConvs(); } }, "Open"), el("button", { class: "btn sm danger", onclick: async () => { if (await confirmBox("Delete project?", "Chats stay but lose the project link; project memories are deleted.", "Delete", true)) { await api("/projects/" + p.id, { method: "DELETE" }); openPanel("advanced"); loadProjects(); } } }, "Delete"))); }), S.projects.length ? "" : el("div", { class: "muted" }, "No projects. Use the project dropdown in the sidebar to create one. Project instructions, memories and knowledge stay scoped to it.")); }

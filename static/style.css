@@ -1,8 +1,8 @@
-:root{--bg:#07040d;--v1:#14092a;--v2:#1d0f3d;--p:#9d6bff;--p2:#7c3aed;--p3:#c4a6ff;--tx:#ece8f6;--mut:#9a92b3;--line:rgba(190,160,255,.14);--glass:rgba(28,17,52,.55);--ok:#5de0a5;--bad:#ff6b8a;--warn:#ffc65c;--r:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{--bg:#07040d;--v1:#14092a;--v2:#1d0f3d;--p:#9d6bff;--p2:#7c3aed;--p3:#c4a6ff;--tx:#ece8f6;--mut:#9a92b3;--line:rgba(190,160,255,.14);--glass:rgba(22,14,40,.92);--ok:#5de0a5;--bad:#ff6b8a;--warn:#ffc65c;--r:12px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font-size:15px;-webkit-font-smoothing:antialiased}
 .hidden{display:none!important}
 .bg{position:fixed;inset:0;overflow:hidden;z-index:0;background:radial-gradient(1200px 700px at 80% -10%,#1d0f3d 0,transparent 60%),radial-gradient(900px 600px at -10% 110%,#2a1260 0,transparent 55%),var(--bg)}
-.bg i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.35;animation:float 22s ease-in-out infinite}
+.bg i{display:none;position:absolute;border-radius:50%;filter:blur(90px);opacity:.35;animation:float 22s ease-in-out infinite}
 .bg i:nth-child(1){width:420px;height:420px;background:#6d28d9;left:55%;top:5%}.bg i:nth-child(2){width:340px;height:340px;background:#a855f7;left:5%;top:60%;animation-delay:-8s}.bg i:nth-child(3){width:260px;height:260px;background:#4c1d95;left:35%;top:30%;animation-delay:-15s}
 @keyframes float{50%{transform:translate(40px,-30px) scale(1.12)}}
 .glass{background:var(--glass);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);border:1px solid var(--line);box-shadow:0 10px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
@@ -13,7 +13,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--p);box-shadow:0 0 0 3
 select option{background:#14092a}
 .btn{border:1px solid var(--line);background:rgba(255,255,255,.05);padding:9px 16px;border-radius:12px;transition:.2s}
 .btn:hover{background:rgba(157,107,255,.18);transform:translateY(-1px)}
-.btn.primary{background:linear-gradient(135deg,#8b5cf6,#6d28d9);border-color:#a78bfa55;box-shadow:0 6px 22px rgba(124,58,237,.4)}
+.btn.primary{background:#7c3aed;border-color:#7c3aed;box-shadow:none}
 .btn.primary:hover{filter:brightness(1.12)}.btn.danger{background:linear-gradient(135deg,#e11d48,#9f1239)}.btn.ghost{background:transparent}.btn.wide{width:100%}.btn.sm{padding:5px 10px;font-size:13px;border-radius:9px}
 .icon{background:transparent;border:1px solid transparent;border-radius:10px;padding:7px 9px;font-size:16px;line-height:1;cursor:pointer;transition:.2s;color:var(--tx);display:inline-flex}
 .icon:hover{background:rgba(157,107,255,.18)}.icon.on{background:rgba(157,107,255,.35);box-shadow:0 0 14px rgba(157,107,255,.5)}
@@ -21,7 +21,7 @@ select option{background:#14092a}
 kbd{font-size:10px;opacity:.6;border:1px solid var(--line);border-radius:5px;padding:1px 5px;margin-left:6px}
 .muted{color:var(--mut)}.tiny{font-size:12px}.grow{flex:1}.err{color:var(--bad);min-height:1.2em;font-size:13px}
 .logo{font-weight:700;letter-spacing:.3px;font-size:19px;display:flex;align-items:center;gap:9px}.logo.big{font-size:34px;justify-content:center}
-.spark{width:.8em;height:.8em;background:linear-gradient(135deg,#d8c4ff,#8b5cf6);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);display:inline-block;filter:drop-shadow(0 0 8px #a78bfa)}
+.spark{width:.8em;height:.8em;background:linear-gradient(135deg,#d8c4ff,#8b5cf6);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);display:inline-block;}
 .auth{position:fixed;inset:0;display:grid;place-items:center;z-index:5;padding:16px}.card{padding:28px;border-radius:24px;width:min(420px,100%);display:flex;flex-direction:column;gap:12px}
 .card label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut)}.card label input{color:var(--tx);font-size:15px}
 .app{position:relative;z-index:1;display:grid;grid-template-columns:290px 1fr;height:100dvh}
